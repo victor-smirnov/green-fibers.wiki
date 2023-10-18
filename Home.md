@@ -1,0 +1,31 @@
+# What's wrong with C++20 corutines
+
+TL;DR: Nothing is wrong per se, they are just not a sufficient solution to the problem.
+
+This article is not an explanation of how C++20 coroutines work under the hood. Please refer to this [excellent overview](https://lewissbaker.github.io/) for details. This is also not an explanation of how fibers work under the hood. Please refer to [Boost Fibers](https://www.boost.org/doc/libs/1_83_0/libs/fiber/doc/html/index.html) library or [P0876R13](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p0876r13.pdf) proposal for the future C++ standard.
+
+Long story sort, traditional threads-based concurrency [was inadequate](https://en.wikipedia.org/wiki/C10k_problem) for modern high-speed networking. Threads took a lot of memory for stacks and required context switch, in the limit, _for every packet_. Given that 10G Ethernet may handle up to 14M packets/s, OS kernel became a bottleneck. This issue was resolved with advanced event-based interfaces like [Epoll](https://en.wikipedia.org/wiki/Epoll), [kqueue](https://en.wikipedia.org/wiki/Kqueue), and [IOCP](https://en.wikipedia.org/wiki/Input/output_completion_port), so this part of IO stack is currently not issue.
+
+The issue is currently of the programmer's side and, 20 years in, it hasn't been fully resolved yet. Not just in C++ that is 10+ years behind modern languages and platforms, but in other languages too, except for a few. Let me explain, _why_. 
+
+To handle event-based IO interfaces we are using [event loop](https://en.wikipedia.org/wiki/Event_loop) design pattern. The whole idea is that we are getting data from the OS kernel in _batches of events_, saving on context switches and syscalls. There is an in-memory data-flow graph of operations and events have direct associations with curtain operation in this graph. So once an event is received, the corresponding operation is started being processed, giving us pretty _simple_ and _efficient_ computational framework.
+
+The problem is that working with [dataflow](https://en.wikipedia.org/wiki/Dataflow)-like computational graphs in [control flow](https://en.wikipedia.org/wiki/Control_flow)-based languages (most of programming languages in use are of this kind) is _hard_. Early attempts to put a halter on event loop resulted in infamous [Callback hell](http://callbackhell.com/). 
+
+Second wave of event-driven API was based on [Continuation Passing Style](https://docs.seastar.io/master/index.html) or CPS and were much better in therms of code comprehensibility. Nevertheless, in CPS we are giving up of [stack-based memory allocation](https://en.wikipedia.org/wiki/Stack-based_memory_allocation) that is rather important part of C++ programming paradigm. At the same time, CPS code is still hard to debug interactively if debugger is not aware of it, and most of debuggers are not. But, anyway, CPS provides basically acceptable code comprehensibility and high performance of _concurrent code_. So it's currently a minimal requirement for concurrent programming.
+
+Third wave of API is trying to address comprehensibility problem of _certain_[1] dataflow-based code, by providing thread (of execution)-like _view_ on top it. And there are two competing _implementations_ of such a view: either via [asynchronous functions](https://en.wikipedia.org/wiki/Async/await), or via [fibers or green threads](https://en.wikipedia.org/wiki/Green_thread).
+
+[1] Note that not all dataflow-style code can be coinveniently represented in a control flow-like structures, so generic CPS is still actual.
+
+Fibers are much easier to understand. From programmer's point of view they are very much like threads, except that they are not being preemted by OS. Preemption is either done explicitly by the application, or implicitly - by the runtime itself. Important feature of a fiber that each one maintains a hardware stack, that is compatible with OS and foreign function calls. 
+
+Asynchronous functions are trickier. Asynchronous code looks very much like synchronous one and, _basically_ has the same operational semantics, except that function frames are being allocated on the _heap_ instead of on the _stack_, like with fibers. Why such complications? There are many reasons for that...
+
+It turned out that implementing and supporting stack switching, that is needed for fibers, _in C++_ is hard thing. The summary of difficulties is outlined in the rationale for the stack-less C++ coroutines proposal: [Fibers under the magnifying glass](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1364r0.pdf). Basically, switching operation system stacks in C++ is _undefined behavior_, because software may not be aware of it.  
+
+
+[](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0866r0.pdf)
+[](https://journal.stuffwithstuff.com/2015/02/01/what-color-is-your-function/)
+
+
