@@ -52,12 +52,9 @@ then it _must to be a coroutine_. As a result, all the code eventually becomes a
 1. Hundreds of gigabytes of legacy software that has to be coroutinized and...
 2. Coroutines are not a zero-cost abstraction, we will have to pay a dynamic memory allocation price at every call site.
 
-(2) is especially bad in the context of C++ because memory allocation is an intrinsic source of long latencies. Languages with GC do not bother with it, because GC is an intrinsic source of long latencies _by design_, [but C++ does](https://isocpp.org/files/papers/P2300R7.html#intro-prior-art-coroutines). 
+(2) is especially bad in the context of C++ because memory allocation is an intrinsic source of long latencies. Languages with GC do not bother with it, because GC is an source of extremly long latencies _by design_, [but C++ does](https://isocpp.org/files/papers/P2300R7.html#intro-prior-art-coroutines). 
 
-
-
-
-[](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0866r0.pdf)
+Speaking about (1), it's infeasible to coroutinize not all the legacy code, but even some critical subset. It just doesn't work in practice. We have to provide rather _effective_ ways to run the legacy ("synchronous") code in the event-driven IO environment, and using threads (as it's being advised) is not a universal option. With using fibers we can easily share data between asynchronous code and synchronous one, so _this is the reason_ why [fibers are being passionately defended](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0866r0.pdf) for C++ and will eventually find their [way into the standard](https://medium.com/yandex/c-23-is-finalized-here-comes-c-26-1677a9cee5b2).
 
 
 
