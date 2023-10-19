@@ -1,6 +1,6 @@
 # What's wrong with C++20 corutines
 
-TL;DR: Nothing is wrong per se, they are just not a sufficient solution to the problem.
+TL;DR: Nothing is wrong per se, they are just not a final solution to the problem. Without fibers, there is no a _standard_ way to port legacy code into a high-performance IO environment. This article also explains the idea how we can make a _subset_ of coroutines as fast as a normal synchronous code.
 
 ## (Not that) Short Introduction
 
@@ -56,5 +56,11 @@ then it _must to be a coroutine_. As a result, all the code eventually becomes a
 
 Speaking about (1), it's infeasible to coroutinize not all the legacy code, but even some critical subset. It just doesn't work in practice. We have to provide rather _effective_ ways to run the legacy ("synchronous") code in the event-driven IO environment, and using threads (as it's being advised) is not a universal option. With using fibers we can easily share data between asynchronous code and synchronous one, so _this is the reason_ why [fibers are being passionately defended](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0866r0.pdf) for C++ and will eventually find their [way into the standard](https://medium.com/yandex/c-23-is-finalized-here-comes-c-26-1677a9cee5b2).
 
+It is also worth noting that stackless corotines are not well justified. Most of motivating examples one could find were (and still are) for _networking problems_: tossing bytes between streams and doing web frameworks. Web/network programming is a very important area (most jobs are _here_) but also rather simple and isolated computational environment. Basically, high speed packet processing does not imply any _complex_ computation, so sophisticated software abstractions are not necessary. 
 
+One notable counter-example to this trend is [Seastar Framework](https://seastar.io/) used by [Redpanda](https://redpanda.com) and [ScyllaDB](https://www.scylladb.com).
+
+[](https://kavon.farvard.in/papers/pldi20-stacks.pdf) 
+
+TBC...
 
