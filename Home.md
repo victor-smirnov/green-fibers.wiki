@@ -6,7 +6,7 @@ TL;DR: Nothing is wrong per se, they are just not a sufficient solution to the p
 
 This article is not an explanation of how C++20 coroutines work under the hood. Please refer to this [excellent overview](https://lewissbaker.github.io/) for details. This is also not an explanation of how fibers work under the hood. Please refer to [Boost Fibers](https://www.boost.org/doc/libs/1_83_0/libs/fiber/doc/html/index.html) library or [P0876R13](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p0876r13.pdf) proposal for the future C++ standard.
 
-Long story sort, traditional threads-based concurrency [was inadequate](https://en.wikipedia.org/wiki/C10k_problem) for modern high-speed networking. Threads took a lot of memory for stacks and required context switch, in the limit, _for every packet_. Given that 10G Ethernet may handle up to 14M packets/s, OS kernel became a bottleneck. This issue was resolved with advanced event-based interfaces like [Epoll](https://en.wikipedia.org/wiki/Epoll), [kqueue](https://en.wikipedia.org/wiki/Kqueue), and [IOCP](https://en.wikipedia.org/wiki/Input/output_completion_port), so this part of IO stack is currently not issue.
+Long story sort, traditional threads-based concurrency [was inadequate](https://en.wikipedia.org/wiki/C10k_problem) for modern high-speed networking. Threads took a lot of memory for stacks and required context switch, in the limit, _for every packet_. Given that 10G Ethernet may handle up to 14M packets/s, OS kernel became a bottleneck. This issue was resolved with advanced event-based interfaces like [Epoll](https://en.wikipedia.org/wiki/Epoll), [kqueue](https://en.wikipedia.org/wiki/Kqueue), and [IOCP](https://en.wikipedia.org/wiki/Input/output_completion_port), so this part of IO stack is currently not an issue.
 
 The issue is currently of the programmer's side and, 20 years in, it hasn't been fully resolved yet. Not just in C++ that is 10+ years behind modern languages and platforms, but in other languages too, except for a few. Let me explain, _why_. 
 
@@ -36,9 +36,23 @@ Asynchronous functions, from their side, have none of those issues. There no sta
 
 But asynchronous functions have one significant issue -- [function coloring](https://journal.stuffwithstuff.com/2015/02/01/what-color-is-your-function/) -- that can make it for you almost impossible to use them in _real_ projects. Basically, asynchronous functions, let we call them as stack-less coroutines, so, _a coroutine can be called only by another coroutine_. Let we assume that normal functions are "red" (it's just some type label) and coroutines are "green". Then rules say that green functions can call both red functions and green functions. But red functions can call only red functions. There may be more colors in the game, and rules can be much more sophisticated. "Greenness" is viral. As soon as we touch a green function at some point, the entire code path from that point _up to the_ main() becomes "green". 
 
-This happens because coroutine is not a regular function despite _looking_ like that. Compiler implicitly converts coroutines into callbacks in a dataflow graph running from/by the _event loop_. We just cant _wait_ for a coroutine's completion while being outside of the event loop[3]. 
+This happens because coroutine is not a regular function despite _looking_ like that. Compiler implicitly converts coroutines into callbacks in a dataflow graph running from/by the _event loop_. We just can't _wait_ for a coroutine's completion while being outside of the event loop[3]. 
 
-[3] That is technically not _always_ true. C++23 [generators](https://en.cppreference.com/w/cpp/coroutine/generator) can be called from a normal code, but is's just because _this type_ of coroutines has it's own dedicated event loop hidden at the call site. So the function coloring rules does not break here.
+[3] That is technically not _always_ true. C++23 [generators](https://en.cppreference.com/w/cpp/coroutine/generator) can be called from a normal code, but is's just because _this type_ of coroutines has it's own dedicated event loop hidden at the call site. So the function coloring rules do not break here. Using co_return, co_await and co_yield is allowed only in coroutines, but regular ("red") code can technically call coroutines if it can take care of the associated suspend/resume machinery properly. 
+
+How severe the impact of the function coloring is in practice?
+
+Let we assume for a moment, that we buy that "fibers are intrinsically broken" narrative. Then _high performance_ IO is only available via CPS and coroutines (we can easily mix these two styles because they are compatible with each other). So, if
+
+* a code is even indirectly touching any IO
+* or just running too long (longer than, say, 100 microseconds)
+
+then it _must to be a coroutine_. As a result, all the code eventually becomes a coroutine. There are basically two problems here:
+
+1. Hundreds of gigabytes of legacy software that has to be coroutinized and...
+2. Coroutines are not a zero-cost abstraction, we will have to pay a dynamic memory allocation price at every call site.
+
+(2) is especially bad in the context of C++ because memory allocation is an intrinsic source of long latencies. Languages with GC do not bother with it, because GC is an intrinsic source of long latencies _by design_, [but C++ does](https://isocpp.org/files/papers/P2300R7.html#intro-prior-art-coroutines). 
 
 
 
