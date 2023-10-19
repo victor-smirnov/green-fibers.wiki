@@ -2,6 +2,8 @@
 
 TL;DR: Nothing is wrong per se, they are just not a sufficient solution to the problem.
 
+## (Not that) Short Introduction
+
 This article is not an explanation of how C++20 coroutines work under the hood. Please refer to this [excellent overview](https://lewissbaker.github.io/) for details. This is also not an explanation of how fibers work under the hood. Please refer to [Boost Fibers](https://www.boost.org/doc/libs/1_83_0/libs/fiber/doc/html/index.html) library or [P0876R13](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p0876r13.pdf) proposal for the future C++ standard.
 
 Long story sort, traditional threads-based concurrency [was inadequate](https://en.wikipedia.org/wiki/C10k_problem) for modern high-speed networking. Threads took a lot of memory for stacks and required context switch, in the limit, _for every packet_. Given that 10G Ethernet may handle up to 14M packets/s, OS kernel became a bottleneck. This issue was resolved with advanced event-based interfaces like [Epoll](https://en.wikipedia.org/wiki/Epoll), [kqueue](https://en.wikipedia.org/wiki/Kqueue), and [IOCP](https://en.wikipedia.org/wiki/Input/output_completion_port), so this part of IO stack is currently not issue.
@@ -24,13 +26,24 @@ Asynchronous functions are trickier. Asynchronous code looks very much like sync
 
 It turned out that implementing and supporting stack switching, that is needed for fibers, _in C++_ is hard thing. The summary of difficulties is outlined in the rationale for the stack-less C++ coroutines proposal: [Fibers under the magnifying glass](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2018/p1364r0.pdf). Basically, switching operation system stacks in C++ is _undefined behavior_ (UB), because compilers and software may not be aware of it. It's true that Boost Fibers and Seastar Framework provide high-performance fibers, and they run perfectly, and most of the software has _no_ compatibility issues -- on Linux. On other platforms YMMV. C++ targets not only Linux but many other OSes, including a lot of proprietary and embedded ones. So, basing such important function like concurrent programming on a poorly supported primitive would be _risky at best_. 
 
-Another fiber's drawback, that is actually being referenced the most, is memory consumption. Hardware stacks must be multiple of page's size and it's hard to make their size dynamic. Languages without stack allocation like Golang, may grow stacks dynamically by reallocation and copying, but C and C++ can't do that. So, the stack must be of fixed size[2], and if this size is small, that may result in software compatibility issues, again. Hardware-protected stacks are also slow to allocate. We have to do at least one system call per allocation -- to set the guarding page against stack overflows (memory safety).
+Another fiber's drawback, that is actually being referenced the most, is memory consumption. Hardware stacks must be multiple of page's size and it's hard to make their size dynamic. Languages without stack allocation like Golang, may grow stacks dynamically by reallocation and copying, but C and C++ can't do that. So, the stack must be of a fixed size[2], and if this size is small, it may result in software compatibility issues, again. Hardware-protected stacks are also slow to allocate. We have to do at least one system call per allocation -- to set the guarding page against stack overflows (memory safety).
 
 [2] There is a way to overcome this limitation by using [split-stack](https://gcc.gnu.org/wiki/SplitStacks) feature, when stack space is allocated in fixed-size chunks instead of a single large contiguous one. But, again, in order split-stacks to work properly, _all the code_ must be aware of it (e.g. must be compiled in a split-stack mode). That is technically possible only if we control all the sources.
 
-Asynchronous functions, from their side, have none of those issues. There no stack switching because there are no stacks, and such function may have as low intrinsic memory footprint as a single function frame. Moreover, in certain circumstances, dynamic memory allocation can even be eliminated. So, such functions _look like_ being much more appealing _foundation_ for concurrent and dataflow programming than fibers. But there is one known issue that is being largely overlooked, and it's _the reason_ for writing this article (and supporting code).
+Asynchronous functions, from their side, have none of those issues. There no stack switching because there are no stacks, and such function may have as low intrinsic memory footprint as a single function call's frame size. Moreover, in certain circumstances, dynamic memory allocation can even be eliminated. So, such functions _look like_ being much more appealing _foundation_ for concurrent and dataflow programming than fibers. But there is one known issue that is being largely overlooked, and it's _the reason_ for writing this article (and supporting code).
+
+## Function Coloring Problem
+
+But asynchronous functions have one significant issue -- [function coloring](https://journal.stuffwithstuff.com/2015/02/01/what-color-is-your-function/) -- that can make it for you almost impossible to use them in _real_ projects. Basically, asynchronous functions, let we call them as stack-less coroutines, so, _a coroutine can be called only by another coroutine_. Let we assume that normal functions are "red" (it's just some type label) and coroutines are "green". Then rules say that green functions can call both red functions and green functions. But red functions can call only red functions. There may be more colors in the game, and rules can be much more sophisticated. "Greenness" is viral. As soon as we touch a green function at some point, the entire code path from that point _up to the_ main() becomes "green". 
+
+This happens because coroutine is not a regular function despite _looking_ like that. Compiler implicitly converts coroutines into callbacks in a dataflow graph running from/by the _event loop_. We just cant _wait_ for a coroutine's completion while being outside of the event loop[3]. 
+
+[3] That is technically not _always_ true. C++23 [generators](https://en.cppreference.com/w/cpp/coroutine/generator) can be called from a normal code, but is's just because _this type_ of coroutines has it's own dedicated event loop hidden at the call site. So the function coloring rules does not break here.
+
+
+
 
 [](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0866r0.pdf)
-[](https://journal.stuffwithstuff.com/2015/02/01/what-color-is-your-function/)
+
 
 
