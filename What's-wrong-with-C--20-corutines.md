@@ -1,8 +1,6 @@
-# What's wrong with C++20 corutines
-
 TL;DR: Nothing is wrong per se, they are just not a final solution to the problem. Without fibers, there is no a _standard_ way to port legacy code into a high-performance IO environment. This article also explains the idea how we can make a _subset_ of coroutines as fast as a normal synchronous code.
 
-## (Not that) Short Introduction
+# (Not that) Short Introduction
 
 This article is not an explanation of how C++20 coroutines work under the hood. Please refer to this [excellent overview](https://lewissbaker.github.io/) for details. This is also not an explanation of how fibers work under the hood. Please refer to [Boost Fibers](https://www.boost.org/doc/libs/1_83_0/libs/fiber/doc/html/index.html) library or [P0876R13](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p0876r13.pdf) proposal for the future C++ standard.
 
@@ -32,7 +30,7 @@ Another fiber's drawback, that is actually being referenced the most, is memory 
 
 Asynchronous functions, from their side, have none of those issues. There no stack switching because there are no stacks, and such function may have as low intrinsic memory footprint as a single function call's frame size. Moreover, in certain circumstances, dynamic memory allocation can even be eliminated. So, such functions _look like_ being much more appealing _foundation_ for concurrent and dataflow programming than fibers. But there is one known issue that is being largely overlooked, and it's _the reason_ for writing this article (and supporting code).
 
-## Function Coloring Problem
+# Function Coloring Problem
 
 But asynchronous functions have one significant issue -- [function coloring](https://journal.stuffwithstuff.com/2015/02/01/what-color-is-your-function/) -- that can make it for you almost impossible to use them in _real_ projects. Basically, asynchronous functions, let we call them as stack-less coroutines, so, _a coroutine can be called only by another coroutine_. Let we assume that normal functions are "red" (it's just some type label) and coroutines are "green". Then rules say that green functions can call both red functions and green functions. But red functions can call only red functions. There may be more colors in the game, and rules can be much more sophisticated. "Greenness" is viral. As soon as we touch a green function at some point, the entire code path from that point _up to the_ main() becomes "green". 
 
