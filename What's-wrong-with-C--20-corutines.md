@@ -94,11 +94,11 @@ Below there is the list of five results, correspondingly for the cases when tree
 (5) Raw calls:    30 ms, 2236.96M iters/sec
 ```
 
-## Baseline
+## (5) Raw calls: Baseline
 
 The baseline, raw tree traversal using native stack is number (5), we have 2.2G iterations per second. 
 
-## Futures
+## (1) Futures
 
 Below is the code sample for tree traversal using Srastar futures:
 
@@ -126,7 +126,7 @@ Nevertheless, there is a hidden catch here. First, Seastar future does not alway
 
 Second catch is lambda function. In this specific example the state captured by lambdas is pretty small, so std::function<> holding the continuation does not allocate. In real life this may no necessary be the case.
 
-## C++20 Coroutines
+## (2) C++20 Coroutines
 
 Below is the variant with coroutines. Seastar's support for coroutines is excellent. We can just `co_await` a future.
 
@@ -143,6 +143,11 @@ seastar::future<void> dig_into_coro(size_t depth = 0) {
   }
 }
 ```
+For coroutines we have only 34M iterations per second, that is almost 8 times smaller than for futures. This is a coroutine's overhead, consisting from dynamic memory allocation and some additional code for suspend/resume logic. But in raw numbers it's a pretty good result, just not necessary for a recursive descend parser. 
+
+What is important specifically for Seastar, it's coroutines are very well-integrated with CPS code. It may be possible to use coroutines in cold paths, switching to raw CPS in hot paths. Unfortunately, it's not that easy for a recursive descend parser, again.
+
+
 
 TBC...
 
