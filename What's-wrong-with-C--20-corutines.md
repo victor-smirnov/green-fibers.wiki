@@ -147,7 +147,25 @@ For coroutines we have only 34M iterations per second, that is almost 8 times sm
 
 What is important specifically for Seastar, it's coroutines are very well-integrated with CPS code. It may be possible to use coroutines in cold paths, switching to raw CPS in hot paths. Unfortunately, it's not that easy for a recursive descend parser, again.
 
+## (3) Fibers with optimized yielding
 
+```c++
+void dig_into_fiber1(size_t depth = 0) {
+  if (counter_ < counter_max_) {
+    if (depth < 64) {
+      counter_++;
+      if (counter_ < counter_max_) {
+        dig_into_fiber1(depth + 1);
+        dig_into_fiber1(depth + 1);
+      }
+    }
+  }
+
+  seastar::thread::maybe_yield();
+}
+```
+
+Here we are doing the entire traversal in a Seastar's `thread`, that is a cooperatively scheduled fiber, and try yielding on each node visit. Much like for futures, this code will be yielding only 1/256th of the time. And it's speed is pretty close to the case (1) of futures: 318M iterations per second. What we can say here is that the cost of handling a continuation (lambda function) is close to zero in _this case_, and the most of the extra time (comparing to the baseline) is spent in the scheduler. 
 
 TBC...
 
