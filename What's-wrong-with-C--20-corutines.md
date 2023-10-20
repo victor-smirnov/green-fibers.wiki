@@ -195,5 +195,7 @@ Again, Seastar's fibers are well-integrated with futures, so we can use the latt
 
 Overall, Seastart's design is very well-balanced providing feasible _incremental_ path to migrate existing code into high performance IO environment.
 
+# Meet Green Fibers!
+
 TBC...
 
