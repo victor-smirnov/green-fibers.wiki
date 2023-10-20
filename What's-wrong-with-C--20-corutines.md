@@ -1,4 +1,4 @@
-TL;DR: Nothing is wrong per se, they are just not a final solution to the problem. Without fibers, there is no a _standard_ way to port legacy code into a high-performance IO environment. This article also explains the idea how we can make a _subset_ of coroutines as fast as a normal synchronous code.
+TL;DR: Nothing is wrong per se, they are just not a final solution to the problem. Without fibers, there is no a _standard_ way to port legacy code into a high-performance IO environment. This article also explains the idea how we can make a _subset_ of coroutines as fast as a normal synchronous code. Folks who are aware about the reasons of controversy around stackless coroutines can safely skip next two sections and go straight to the [tests](https://github.com/victor-smirnov/green-coro/wiki/What's-wrong-with-C--20-corutines#lets-bring-in-some-numbers). 
 
 # (Not that) Short Introduction
 
@@ -94,6 +94,28 @@ Below there is the list of five results, correspondingly for the cases when tree
 (5) Raw calls:    30 ms, 2236.96M iters/sec
 ```
 
+The baseline, raw tree traversal using native stack is number (5), we have 2.2G iterations per second. 
+
+Below is the code sample for tree traversal using Srastar futures:
+
+```c++
+seastar::future<void> dig_into_fut(size_t depth = 0) {
+  if (counter_ < counter_max_) {
+    if (depth < 64) {
+      counter_++;
+      if (counter_ < counter_max_) {
+        return dig_into_fut(depth + 1).then([this, depth]{
+          return dig_into_fut(depth + 1);
+        });
+      }
+      else {
+        return seastar::make_ready_future();
+      }
+    }
+  }
+  return seastar::make_ready_future();
+}
+```
 
 TBC...
 
