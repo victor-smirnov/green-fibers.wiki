@@ -6,6 +6,8 @@ This article is not an explanation of how C++20 coroutines work under the hood. 
 
 Long story sort, traditional threads-based concurrency [was inadequate](https://en.wikipedia.org/wiki/C10k_problem) for modern high-speed networking. Threads took a lot of memory for stacks and required context switch, in the limit, _for every packet_. Given that 10G Ethernet may handle up to 14M packets/s, OS kernel became a bottleneck. This issue was resolved with advanced event-based interfaces like [Epoll](https://en.wikipedia.org/wiki/Epoll), [kqueue](https://en.wikipedia.org/wiki/Kqueue), and [IOCP](https://en.wikipedia.org/wiki/Input/output_completion_port), so this part of IO stack is currently not an issue.
 
+
+
 The issue is currently of the programmer's side and, 20 years in, it hasn't been fully resolved yet. Not just in C++ that is 10+ years behind modern languages and platforms, but in other languages too, except for a few. Let me explain, _why_. 
 
 To handle event-based IO interfaces we are using [event loop](https://en.wikipedia.org/wiki/Event_loop) design pattern. The whole idea is that we are getting data from the OS kernel in _batches of events_, saving on context switches and syscalls. There is an in-memory data-flow graph of operations and events have direct associations with curtain operation in this graph. So once an event is received, the corresponding operation is started being processed, giving us pretty _simple_ and _efficient_ computational framework.
@@ -96,11 +98,11 @@ Below there is the list of five results, correspondingly for the cases when tree
 
 ## (5) Raw calls: Baseline
 
-The baseline, raw tree traversal using native stack is number (5), we have 2.2G iterations per second. 
+The baseline, raw tree traversal using native stack is number (5), we have 2.2G iterations per second. For the reference, the system is Ryzen 9 5950X, Ubuntu Linux 22.04 Gcc 13.1/libstdc++. Seastar's version is in the repository.
 
 ## (1) Futures
 
-Below is the code sample for tree traversal using Srastar futures:
+Below is the code sample for tree traversal using Seastar futures:
 
 ```c++
 seastar::future<void> dig_into_fut(size_t depth = 0) {
@@ -166,6 +168,26 @@ void dig_into_fiber1(size_t depth = 0) {
 ```
 
 Here we are doing the entire traversal in a Seastar's `thread`, that is a cooperatively scheduled fiber, and try yielding on each node visit. Much like for futures, this code will be yielding only 1/256th of the time. And it's speed is pretty close to the case (1) of futures: 318M iterations per second. What we can say here is that the cost of handling a continuation (lambda function) is close to zero in _this case_, and the most of the extra time (comparing to the baseline) is spent in the scheduler. 
+
+## (4) Fibers (raw), yielding on each node visit
+
+```
+void dig_into_fiber1(size_t depth = 0) {
+  if (counter_ < counter_max_) {
+    if (depth < 64) {
+      counter_++;
+      if (counter_ < counter_max_) {
+        dig_into_fiber1(depth + 1);
+        dig_into_fiber1(depth + 1);
+      }
+    }
+  }
+
+  seastar::thread::yield();
+}
+```
+
+The same code, except we do yield each time we are visiting a node, and the speed is 'only' 16M iterations per second. Yielding a fiber is costly, and the cost consists from storing CPU registers and running the scheduler. _For high-performance networking code switching a fiber may be a bottleneck_.
 
 TBC...
 
