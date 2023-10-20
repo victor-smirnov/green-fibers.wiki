@@ -94,7 +94,11 @@ Below there is the list of five results, correspondingly for the cases when tree
 (5) Raw calls:    30 ms, 2236.96M iters/sec
 ```
 
+## Baseline
+
 The baseline, raw tree traversal using native stack is number (5), we have 2.2G iterations per second. 
+
+## Futures
 
 Below is the code sample for tree traversal using Srastar futures:
 
@@ -114,6 +118,29 @@ seastar::future<void> dig_into_fut(size_t depth = 0) {
     }
   }
   return seastar::make_ready_future();
+}
+```
+It shows 263M iterations per second, that is about 9 times less than baseline. I think that it's pretty good result for CPS program, given that it technically execute much more CPU instructions. Anyway, that is more than enough to handle 14M packets per second from 10G Ethernet adapter.
+
+Nevertheless, there is a hidden catch here. First, Seastar future does not always preempt into scheduler. Normally, only 1 of 256 calls go into scheduler, and this ration is dynamic. So under the load real performance may be different. See case (4) below for the worst case estimations.
+
+Second catch is lambda function. In this specific example the state captured by lambdas is pretty small, so std::function<> holding the continuation does not allocate. In real life this may no necessary be the case.
+
+## C++20 Coroutines
+
+Below is the variant with coroutines. Seastar's support for coroutines is excellent. We can just `co_await` a future.
+
+```c++
+seastar::future<void> dig_into_coro(size_t depth = 0) {
+  if (counter_ < counter_max_) {
+    if (depth < 64) {
+      counter_++;
+      if (counter_ < counter_max_) {
+        co_await dig_into_coro(depth + 1);
+        co_await dig_into_coro(depth + 1);
+      }
+    }
+  }
 }
 ```
 
