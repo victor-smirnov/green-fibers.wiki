@@ -54,11 +54,46 @@ then it _must to be a coroutine_. As a result, all the code eventually becomes a
 
 Speaking about (1), it's infeasible to coroutinize not all the legacy code, but even some critical subset. It just doesn't work in practice. We have to provide rather _effective_ ways to run the legacy ("synchronous") code in the event-driven IO environment, and using threads (as it's being advised) is not a universal option. With using fibers we can easily share data between asynchronous code and synchronous one, so _this is the reason_ why [fibers are being passionately defended](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0866r0.pdf) for C++ and will eventually find their [way into the standard](https://medium.com/yandex/c-23-is-finalized-here-comes-c-26-1677a9cee5b2).
 
-It is also worth noting that stackless corotines are not well justified. Most of motivating examples one could find were (and still are) for _networking problems_: tossing bytes between streams and doing web frameworks. Web/network programming is a very important area (most jobs are _here_) but also rather simple and isolated computational environment. Basically, high speed packet processing does not imply any _complex_ computation, so sophisticated software abstractions are not necessary. 
+It is also worth noting that stackless coroutines for C++ are not [well justified ](https://kavon.farvard.in/papers/pldi20-stacks.pdf) . The most of motivating examples one could find were (and still are) for _networking problems_: tossing bytes between streams and doing web frameworks. Web/network programming is a very important area (most jobs are _here_) but also rather simple and isolated computational environment. Basically, high speed packet processing does not imply any _complex_ computation, so sophisticated software abstractions are not necessary. But there is a rising class of storage and database applications for mixed IO-/compute-intensive problems, that proposing language-level concurrency primitives must take into account if the language wants to stay competitive.
 
-One notable counter-example to this trend is [Seastar Framework](https://seastar.io/) used by [Redpanda](https://redpanda.com) and [ScyllaDB](https://www.scylladb.com).
+# Let's Bring in Some Numbers
 
-[](https://kavon.farvard.in/papers/pldi20-stacks.pdf) 
+Ok, CPS has been proven being rather effective for high performance _networking_ applications, both in terms of performance and in terms of code comprehensibility. Curious reader may take a look at [Seastar framework](https://seastar.io), as an example. The same framework provides efficient interfaces for files and block devices. But the problem is that designing and implementing abstraction typical for complex databases may impose unnecessary/prohibitive complexities. C++20 coroutines to the rescue and Seastar does support them out of the box, allowing to mix CPS and coroutines. 
+
+The question is how efficient it will be given that stackless coroutines allocate their frames on the heap. Stackless coroutines are viral, so we will be allocating not only at the point of concurrency, but all the way up to the beginning of the thread. Basically, how efficient can be _tree traversal_ if it's implemented using CPS/coroutines/fibers, comparing to the native C-stack based implementation. For example, if a [recursive descend parser](https://www.antlr.org) is implemented with coroutines how slow it may be relative to the baseline? 
+
+I will not be implementing and evaluating a whole parser, just plain tree traversal should be enough to spot the problem if it exists. So the basic traversal algorithm is pretty simple:  
+
+```c++
+struct TreeWalker {  
+  uint64_t counter_max_;
+  uint64_t counter_{};
+
+  void dig_into_natv(size_t depth = 0) {
+    if (counter_ < counter_max_) {
+      if (depth < 64) {
+        counter_++;
+        if (counter_ < counter_max_) {
+          dig_into_natv(depth + 1);
+          dig_into_natv(depth + 1);
+        }
+      }
+    }
+  }
+};
+```
+Basically we are diving down the tree in a depth-first order, up to the depth of 64 and until we reach the number of `counter_max_` nodes. For all tests below `counter_max_ = 2^26` or about 67M nodes.
+
+Below there is the list of five results, correspondingly for the cases when tree traversal is implemented with Seastar futures (CPS), coroutines, fibers (2 variants) and raw tree traversal without concurrency ([source version](https://github.com/victor-smirnov/green-coro/blob/3178615d02ddbe71b515f19665c2b60cdb92578b/seastar-bench.cpp)):
+
+```
+(1) Futures:      255 ms, 263.172M iters/sec
+(2) Coroutines:   1972 ms, 34.03M iters/sec
+(3) Fibers (opt): 211 ms, 318.051M iters/sec
+(4) Fibers (raw): 4136 ms, 16.225M iters/sec
+(5) Raw calls:    30 ms, 2236.96M iters/sec
+```
+
 
 TBC...
 
