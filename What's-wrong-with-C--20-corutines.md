@@ -149,6 +149,8 @@ For coroutines we have only 34M iterations per second, that is almost 8 times sm
 
 What is important specifically for Seastar, it's coroutines are very well-integrated with CPS code. It may be possible to use coroutines in cold paths, switching to raw CPS in hot paths. Unfortunately, it's not that easy for a recursive descend parser, again.
 
+There is a hidden catch here too. Coroutine overhead heavily depends on the memory allocator's performance. In this specific benchmark only coroutines are allocating on the heap, so the heap is not that fragmented as it may be in real application. Given that futures may also allocate memory for the continuation's captured state, at the worst, allocator-bound, case futures may perform +/- on par with coroutines. So, YMMV.
+
 ## (3) Fibers with optimized yielding
 
 ```c++
@@ -188,6 +190,10 @@ void dig_into_fiber1(size_t depth = 0) {
 ```
 
 The same code, except we do yield each time we are visiting a node, and the speed is 'only' 16M iterations per second. Yielding a fiber is costly, and the cost consists from storing CPU registers and running the scheduler. _For high-performance networking code switching a fiber may be a bottleneck_.
+
+Again, Seastar's fibers are well-integrated with futures, so we can use the latter for the hot IO paths, using the former for everything else.
+
+Overall, Seastart's design is very well-balanced providing feasible _incremental_ path to migrate existing code into high performance IO environment.
 
 TBC...
 
