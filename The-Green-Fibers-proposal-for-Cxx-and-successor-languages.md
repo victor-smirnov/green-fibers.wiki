@@ -7,7 +7,6 @@ This article is not an explanation of how C++20 coroutines work under the hood. 
 Long story sort, traditional threads-based concurrency [was inadequate](https://en.wikipedia.org/wiki/C10k_problem) for modern high-speed networking. Threads took a lot of memory for stacks and required context switch, in the limit, _for every packet_. Given that 10G Ethernet may handle up to 14M packets/s, OS kernel became a bottleneck. This issue was resolved with advanced event-based interfaces like [Epoll](https://en.wikipedia.org/wiki/Epoll), [kqueue](https://en.wikipedia.org/wiki/Kqueue), and [IOCP](https://en.wikipedia.org/wiki/Input/output_completion_port), so this part of IO stack is currently not an issue.
 
 
-
 The issue is currently of the programmer's side and, 20 years in, it hasn't been fully resolved yet. Not just in C++ that is 10+ years behind modern languages and platforms, but in other languages too, except for a few. Let me explain, _why_. 
 
 To handle event-based IO interfaces we are using [event loop](https://en.wikipedia.org/wiki/Event_loop) design pattern. The whole idea is that we are getting data from the OS kernel in _batches of events_, saving on context switches and syscalls. There is an in-memory data-flow graph of operations and events have direct associations with curtain operation in this graph. So once an event is received, the corresponding operation is started being processed, giving us pretty _simple_ and _efficient_ computational framework.
