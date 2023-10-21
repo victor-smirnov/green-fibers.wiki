@@ -309,5 +309,5 @@ That should be easy. Clang already has support for split stack mode, it should b
 
 # Feedback
 
-Feel free to leave your comments on the following [issue](https://github.com/victor-smirnov/green-coro/issues/1).
+Feel free to leave your comments on the following [issue](https://github.com/victor-smirnov/green-fibers/issues/1).
 
