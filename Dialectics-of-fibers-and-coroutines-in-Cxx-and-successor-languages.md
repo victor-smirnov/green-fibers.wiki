@@ -256,7 +256,7 @@ void f2() {
 [[green]]
 void f3() {
   f0(); // OK, will be called on the green fiber's stack;
-  f1(); // OK, will be called on the current ref fiber's stack or thread's main stack.
+  f1(); // OK, will be called on the current red fiber's stack or thread's main stack.
 }
 
 [[green_spawn_fn]]
