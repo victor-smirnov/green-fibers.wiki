@@ -281,6 +281,8 @@ void f6() {
 
 So, if some code is regular fiber-ready (compatible with), porting it to the new environment will be as easy as applying an attribute or enabling a compiler switch. Coroutines are much more expensive and intrusive in this respect. Moreover, semantics of such program _may be_ different after coroutinization.
 
+As a bonus, green fibers, unlike regular ones, technically can be resumed safely on a different thread because compiler known that the code is green and should be compiled in the corresponding way (disabling unsafe optimizations). This is good for some important use cases like web applications where fibers intrinsically do not share mutable data.
+
 # Conclusions
 
 So far, what we have. 
