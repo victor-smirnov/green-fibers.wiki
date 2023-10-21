@@ -306,5 +306,5 @@ That should be easy. Clang already has support for split stack mode, it should b
 
 # Feedback
 
-TBC...
+Feel free to leave your comments on the following [issue](https://github.com/victor-smirnov/green-coro/issues/1).
 
