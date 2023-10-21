@@ -259,13 +259,14 @@ void f3() {
   f1(); // OK, will be called on the current ref fiber's stack or thread's main stack.
 }
 
-// CPS-style, spawning a new green fiber
+[[green_spawn_fn]]
+// CPS-enabled, special function for spawning a new green fiber
 template <typename Fn, typename R = return_type_of<Fn>>
 future<R> green_async(Fn&& fn);
 
 future<> f4();
 
-// CPS style
+// CPS
 future<> f5() {
   // Should be as lightweight as a coroutine
   return green_async(f3).then(f4);
@@ -276,9 +277,11 @@ future<> f5() {
 void f6() {
   green_async(f3).get(); // Suspending current normal fiber until f3() is done.
 }
-
-
 ```
+
+So, if some code is regular fiber-ready (compatible with), porting it to the new environment will be as easy as applying an attribute or enabling a compiler switch. Coroutines are much worse and intrusive in this respect. Moreover, semantics of such program _may be_ different after porting.
+
+# Conclusions
 
 TBC...
 
