@@ -303,5 +303,9 @@ So far, what we have.
 
 # Prototyping
 
+That should be easy. Clang already has support for split stack mode, it should be possible to saddle on this feature by enabling it for the specially attributed code. The only thing we have to change is redirecting allocation of segments to the application instead of libgcc. Other interface of green fiber may be fully compatible with [P0876R13](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p0876r13.pdf) (except for the memory allocation part).
+
+# Feedback
+
 TBC...
 
