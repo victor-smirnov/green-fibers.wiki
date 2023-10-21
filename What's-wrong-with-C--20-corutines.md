@@ -195,7 +195,22 @@ Again, Seastar's fibers are well-integrated with futures, so we can use the latt
 
 Overall, Seastart's design is very well-balanced providing feasible _incremental_ path to migrate existing code into high performance IO environment.
 
+# A Few More Numbers
+
+For comparison, the same test but running on top of the Boost Fibers library: 
+
+```
+(6) Boost Fibers (raw): 7342 ms, 9.14M iters/sec
+(7) Boost Fibers (opt): 230 ms, 291.777M iters/sec
+```
+
+When yielding on each node visit (6), Boost shows 'only' 9M iterations per second, that is relatively slow but the same order of magnitude with Seastar's number of 16M iterations per second. Given that register storing code is, more or less, the same in both cases, Boost's scheduler seems much less optimized. Note that this specific build of Boost Fibers 1.83.0 has atomics in the event loop.
+
+If yielding only 1/256th times, then the speed is 291M iterations per second that is on par with Seastar. So, +/- optimizations, both implementations are basically the same in terms of performance _in this microbenchmark_.
+
 # Meet Green Fibers!
+
+
 
 TBC...
 
