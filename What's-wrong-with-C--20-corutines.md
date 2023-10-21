@@ -210,11 +210,75 @@ If fiber is yielding only 1/256th of the time, the speed is 291M iterations per 
 
 # Meet Green Fibers!
 
-Ok, so in this microbenchmark CPS rocks and fibers don't (in the worst case). Coroutines are so-so, because of dynamic memory allocation. I has also been noted that in real applications, where continuations allocate dynamic memory for the captured data, their performance may be close to coroutines. Unfortunately for coroutines, despite the code in this microbenchmark is looking like a normal function calls allocating their frames on the stack in a FIFO order, real allocation order may not be FIFO -- because of compiler optimizations and other magic. Especially, if we are mixing CPS with coroutines.
+Ok, so in this microbenchmark CPS rocks and fibers don't if yielding every iteration, but IO buffering will mitigate it. Coroutines are so-so, because of dynamic memory allocation. It has also been noted that in real applications, where continuations allocate dynamic memory for the captured data, their performance may be close to coroutines. Unfortunately for coroutines, despite the code in this microbenchmark is looking like a normal function calls allocating their frames on the stack in a FIFO order, real allocation order may not be FIFO -- because of compiler optimizations and other background magic. Especially, if we are mixing CPS with coroutines.
 
-Nevertheless, the idea looks pretty good. The main drawback of fibers is that the stack must be an OS stack for legacy code to be able to run unmodified. We also have to save/restore registers on stack switching, because non-C/C++ native code may depend on it. That's limiting performance. What if we create another type of fiber, green fiber, to run "green" code on the different stack, that is the compiler is fully aware of and this only for running specially marked "green" C++ code, so no compatibility issues are expected. As for coroutines, compiler will be delegating actual stack management to the application. The stack itself can be made segmented, with flexible (application-controlled) allocation policy (see [this paper](https://kavon.farvard.in/papers/pldi20-stacks.pdf) for examples). So the fiber stack my start form just a few dozen of bytes, making its creation no more expensive than creation of a coroutine. The point is that all the subsequent green code calls will amortize allocations of the stack's segments. Actual performance of such code may vary, but is generally expected to be much more predictable than performance of coroutines.  
+Nevertheless, the idea looks pretty good. The main drawback of fibers is that the stack must be an OS stack for legacy code to be able to run unmodified. We also have to save/restore registers on stack switching, because non-C/C++ native code may depend on it. That's limiting performance. What if we create another type of fiber, green fiber, to run "green" code on the different stack, that is the compiler is fully aware of and this only for running specially marked "green" C++ code, so no compatibility issues are expected. As for coroutines, compiler will be delegating actual stack management to the application. The stack itself can be made segmented, with flexible (application-controlled) allocation policy (see [this paper](https://kavon.farvard.in/papers/pldi20-stacks.pdf) for examples). So the fiber stack my start form just a few dozen of bytes, making its creation no more expensive than creation of a coroutine. The point is that all the subsequent green code calls will amortize allocations of the stack's segments. Actual performance of such code may vary, but is generally expected to be much more predictable than performance of stackless coroutines.
+
+Note that green fibers still have function coloring problem, so "green" function can't be called by a "red" one, but otherwise both functions looks exactly the same and have identical semantics, that is not the case for coroutines. We can even use C++ attributes to inform the compiler that for some functions it should generate special code to call them on a different stack:
+
+```c++
+
+[[green]] 
+// will be called on the current green fiber's segmented stack
+int ordinary_function(int a, int b) { 
+  return a + b;
+}
+
+[[green]] 
+// green code can be compiled separately
+int ordinary_function(int a, int b);
+
+// All member functions of this class are green
+class [[green]] IOEngine {
+};
+
+namespace io_enabled [[green]] {
+  // green by default
+  void f0();
+
+  // green by default
+  class C1 {};
+
+  [[red]] // will be called on a C-stack of current fiber/thread
+  void f2();
+}
+
+[[green]]
+void f0() {}
+
+void f1() {}
+
+void f2() {
+  f1(); // OK, red function called red one
+  f0(); // ERROR, red function trying to call green one
+}
+
+[[green]]
+void f3() {
+  f0(); // OK, will be called on the green fiber's stack;
+  f1(); // OK, will be called on the current ref fiber's stack or thread's main stack.
+}
+
+// CPS-style, spawning a new green fiber
+template <typename Fn, typename R = return_type_of<Fn>>
+future<R> green_async(Fn&& fn);
+
+future<> f4();
+
+// CPS style
+future<> f5() {
+  // Should be as lightweight as a coroutine
+  return green_async(f3).then(f4);
+}
 
 
+// Red function running in a normal fiber
+void f6() {
+  green_async(f3).get(); // Suspending current normal fiber until f3() is done.
+}
+
+
+```
 
 TBC...
 
