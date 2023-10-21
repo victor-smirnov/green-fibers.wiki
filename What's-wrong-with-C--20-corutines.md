@@ -297,7 +297,9 @@ So far, what we have.
 
 6. They have function coloring problem but code migration is _declarative_, because its semantic is the same. 
 
-7. Eventually, normal ("red") fibers will be needed only to run legacy code that can't be recompiled for green fibers and for whatever reason can't be run under threads.
+7. Eventually, normal ("red") fibers will be needed only to run legacy code that can't be recompiled for green fibers and, for whatever reasons, can't be run under threads.
+
+8. Given all of that, the future of high performance mixed IO-/compute-intensive code looks "green" :)
 
 # Prototyping
 
