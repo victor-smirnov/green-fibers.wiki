@@ -232,7 +232,7 @@ int ordinary_function(int a, int b);
 class [[green]] IOEngine {
 };
 
-namespace io_enabled [[green]] {
+namespace [[green]] io_enabled {
   // green by default
   void f0();
 
@@ -282,6 +282,24 @@ void f6() {
 So, if some code is regular fiber-ready (compatible with), porting it to the new environment will be as easy as applying an attribute or enabling a compiler switch. Coroutines are much more expensive and intrusive in this respect. Moreover, semantics of such program _may be_ different after coroutinization.
 
 # Conclusions
+
+So far, what we have. 
+
+1. CPS matters because it enable generic high-performance dataflow programming in C++. It doesn't look ugly but is hard for debugging. 
+
+2. C++20 Coroutines make CPS much more comprehensible, but at the expense of dynamic memory allocation at runtime.
+
+3. Coroutines have function coloring problem, so legacy synchronous code is pretty hard to port into CPS-enabled high performance IO environments.
+
+4. Fibers have compatibility issues on some platforms, but they are currently the best way to port existing code into new environment, they are pretty fast in terms of stack switching but not that fast in terms of creation time (kernel calls for stack allocation and protection). Without fibers in the C++ standard, _there is no standard way_ to port existing code into new environment. 
+
+5. Green fibers are as lightweight as coroutines because initial stack size can be rather small, and may have basically the same sequential code performance as fibers and threads. 
+
+6. They have function coloring problem but code migration is _declarative_, because its semantic is the same. 
+
+7. Eventually, normal ("red") fibers will be needed only to run legacy code that can't be recompiled for green fibers and for whatever reason can't be run under threads.
+
+# Prototyping
 
 TBC...
 
