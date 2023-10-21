@@ -1,4 +1,4 @@
-**TL;DR**: Without fibers, there's no standard method to transition legacy code to a high-performance IO environment. This article delves into how a subset of coroutines can be optimized to match the speed of synchronous code. If you're already familiar with the debates surrounding stackless coroutines, you can skip the next two sections and jump directly to the [tests](https://github.com/victor-smirnov/green-coro/wiki/The-Green-Fibers-proposal-for-Cxx-and-successor-languages#lets-bring-in-some-numbers).
+**TL;DR**: Without fibers, there's no standard method to transition legacy code to a high-performance IO environment. This article delves into how a subset of coroutines can be optimized to match the speed of synchronous code. If you're already familiar with the debates surrounding stackless coroutines, you can skip the next two sections and jump directly to the [tests](#lets-bring-in-some-numbers).
 
 # A Brief Introduction (Well, Sort of)
 
