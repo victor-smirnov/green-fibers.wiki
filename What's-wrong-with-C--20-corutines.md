@@ -206,9 +206,13 @@ For comparison, the same test but running on top of the Boost Fibers library:
 
 When yielding on each node visit (6), Boost shows 'only' 9M iterations per second, that is relatively slow but the same order of magnitude with Seastar's number of 16M iterations per second. Given that register storing code is, more or less, the same in both cases, Boost's scheduler seems much less optimized. Note that this specific build of Boost Fibers 1.83.0 has atomics in the event loop.
 
-If yielding only 1/256th times, then the speed is 291M iterations per second that is on par with Seastar. So, +/- optimizations, both implementations are basically the same in terms of performance _in this microbenchmark_.
+If fiber is yielding only 1/256th of the time, the speed is 291M iterations per second that is on par with Seastar's fibers. So, +/- optimizations, both implementations are basically the same in terms of performance _in this microbenchmark_.
 
 # Meet Green Fibers!
+
+Ok, so in this microbenchmark CPS rocks and fibers don't (in the worst case). Coroutines are so-so, because of dynamic memory allocation. I has also been noted that in real applications, where continuations allocate dynamic memory for the captured data, their performance may be close to coroutines. Unfortunately for coroutines, despite the code in this microbenchmark is looking like a normal function calls allocating their frames on the stack in a FIFO order, real allocation order may not be FIFO -- because of compiler optimizations and other magic. Especially, if we are mixing CPS with coroutines.
+
+Nevertheless, the idea looks pretty good. The main drawback of fibers is that the stack must be an OS stack for legacy code to be able to run unmodified. We also have to save/restore registers on stack switching, because non-C/C++ native code may depend on it. That's limiting performance. What if we create another type of fiber, green fiber, to run "green" code on the different stack, that is the compiler is fully aware of and this only for running specially marked "green" C++ code, so no compatibility issues are expected. As for coroutines, compiler will be delegating actual stack management to the application. The stack itself can be made segmented, with flexible (application-controlled) allocation policy (see [this paper](https://kavon.farvard.in/papers/pldi20-stacks.pdf) for examples). So the fiber stack my start form just a few dozen of bytes, making its creation no more expensive than creation of a coroutine. The point is that all the subsequent green code calls will amortize allocations of the stack's segments. Actual performance of such code may vary, but is generally expected to be much more predictable than performance of coroutines.  
 
 
 
