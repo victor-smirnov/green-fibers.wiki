@@ -1,4 +1,4 @@
-TL;DR: Nothing is wrong per se, they are just not a final solution to the problem. Without fibers, there is no a _standard_ way to port legacy code into a high-performance IO environment. This article also explains the idea how we can make a _subset_ of coroutines as fast as a normal synchronous code. Folks who are aware about the reasons of controversy around stackless coroutines can safely skip next two sections and go straight to the [tests](https://github.com/victor-smirnov/green-coro/wiki/What's-wrong-with-C--20-corutines#lets-bring-in-some-numbers). 
+TL;DR: Without fibers, there is no a _standard_ way to port legacy code into a high-performance IO environment. This article also explains the idea how we can make a _subset_ of coroutines as fast as a normal synchronous code. Folks who are aware about the reasons of controversy around stackless coroutines can safely skip next two sections and go straight to the [tests](https://github.com/victor-smirnov/green-coro/wiki/The-Green-Fibers-proposal-for-Cxx-and-successor-languages#lets-bring-in-some-numbers). 
 
 # (Not that) Short Introduction
 
