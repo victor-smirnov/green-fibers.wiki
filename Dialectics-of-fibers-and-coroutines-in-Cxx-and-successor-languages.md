@@ -40,7 +40,7 @@ For clarity, let's label regular functions as "red" and coroutines as "green". U
 
 This occurs because a coroutine, though it appears like a regular function, isn't quite the same. The compiler transforms coroutines into callbacks in a dataflow graph that's managed by the _event loop_. Therefore, you can't simply _wait_ for a coroutine to finish outside of the event loop[3].
 
-[3] Well, it's not _always_ the case. With C++23 [generators](https://en.cppreference.com/w/cpp/coroutine/generator), you can call coroutines from regualr code. the exception exists because this coroutine type (generator) conceals its own event loop at the call site. Thus, while using co_return, co_await, and co_yield is restricted to coroutines, regular "red" code can technically use coroutines if it handles the associated suspend/resume mechanism correctly.
+[3] Well, it's not _always_ the case. With C++23 [generators](https://en.cppreference.com/w/cpp/coroutine/generator), you can call coroutines from regular code. the exception exists because this coroutine type (generator) conceals its own event loop at the call site. Thus, while using co_return, co_await, and co_yield is restricted to coroutines, regular "red" code can technically use coroutines if it handles the associated suspend/resume mechanism correctly.
 
 So, how much does function coloring really impact practice?
 
